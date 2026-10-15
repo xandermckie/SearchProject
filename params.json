@@ -1,0 +1,9 @@
+{
+  "size": 30,
+  "ratio": 0.45,
+  "seed": "none",
+  "algo": "BFS",
+  "start": "0,17",
+  "goal": "9,11",
+  "delay": 0.32
+}
