@@ -8,7 +8,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.widgets import Button, RadioButtons, Slider, TextBox
 
 MOVES = [(-1,0), (1,0), (0,-1), (0,1)] # N,S,W,E as (row,col) changes
-COLORS = {"wall": (0.1, 0.1, 0.1), "open": (1,1,1), "visited": (0.68,0.85,0.9), "frontier": (1,0.9,0.4), "current": (1,0.5,0), "start": (0.2,0.7,0.2), "goal": (0.85, 0.15, 0.15), "path": (0.6,0.2,0.8)}
+COLORS = {"wall": (0.1, 0.1, 0.1), "open": (1,1,1), "visited": (0.68,0.85,0.9), "frontier": (1,0.9,0.4), "current": (0,0,1), "start": (0.2,0.7,0.2), "goal": (0.43, 0.23, 0.17), "path": (0.1,0.5,0.43)}
 
 # grid generation 0 = open, 1 = wall
 def make_grid(size, ratio):
@@ -106,7 +106,7 @@ def draw_tree(ax, parents, frontier, current, path, title):
     colors = [COLORS["path"] if n in path_set else COLORS["current"] if n == current
             else COLORS["visited"] for n in pos]
     xs, ys = zip(*pos.values())
-    ax.scatter(xs, ys, c=colors, s=max(15, min(150, 4000 / len(pos))), edgecolors="#333333", linewidths=0.5, zorder=3)
+    ax.scatter(xs, ys, c=colors, s=max(15, min(150, 4000 / len(pos))), edgecolors="#000000", linewidths=0.5, zorder=3)
     ax.autoscale_view()
     ax.margins(0.05)
     ax.set_title(title)

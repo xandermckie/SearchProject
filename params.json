@@ -1,9 +1,9 @@
 {
-  "size": 30,
-  "ratio": 0.45,
-  "seed": "none",
-  "algo": "BFS",
-  "start": "0,17",
-  "goal": "9,11",
-  "delay": 0.32
+  "size": 15,
+  "ratio": 0.25,
+  "seed": "1",
+  "algo": "DFS",
+  "start": "4,11",
+  "goal": "7,8",
+  "delay": 0.05
 }
