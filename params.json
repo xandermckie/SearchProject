@@ -1,9 +1,11 @@
 {
-  "size": 15,
+  "size": 12,
   "ratio": 0.25,
-  "seed": "7",
-  "algo": "DFS",
-  "start": "10,1",
-  "goal": "1,12",
-  "delay": 0.05
+  "seed": "29020",
+  "algo": "A*",
+  "start": "9,0",
+  "goal": "5,10",
+  "delay": 0.0,
+  "heuristic": "Octile",
+  "movement": "4"
 }
