@@ -1,0 +1,11 @@
+{
+  "note": "Density changes how many open neighbors a cell has (branching). Grid size changes how long a path tends to be (depth). Each size and density pair is one map. Each method is repeated on that same map. BFS, DFS, and IDDFS ignore the heuristic. Densities are fractions, so 0.08 is 8 percent.",
+  "seed": 42267,
+  "sizes": [10, 15, 20, 25, 30],
+  "densities": [0.08, 0.16, 0.24],
+  "repeats": 5,
+  "moves": ["4", "8"],
+  "heuristics": ["Manhattan", "Euclidean", "Octile"],
+  "algos": ["BFS", "DFS", "IDDFS", "Greedy", "A*"],
+  "max_expansions": 100000
+}
