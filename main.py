@@ -12,12 +12,12 @@ import numpy as np
 from matplotlib.collections import LineCollection
 from matplotlib.widgets import Button, RadioButtons, Slider, TextBox
 
-# Part B adds IDDFS, greedy, A*, heuristics, and a batch profile on the part A maze.
+# part b adds iddfs greedy astar heurs and a batch profile on the part a maze
 SEED_ID = 42267  # last 5 digits of the student id
 SQRT2 = math.sqrt(2)
 DEFAULT_CAP = 100000
 MOVES = [(-1,0), (1,0), (0,-1), (0,1)] # N,S,W,E as (row,col) changes
-DIAGONALS = [(-1, -1), (-1, 1), (1, -1), (1, 1)]  # added when 8-way is on
+DIAGONALS = [(-1, -1), (-1, 1), (1, -1), (1, 1)]  # added when 8 way is on
 ALGOS = ("BFS", "DFS", "IDDFS", "Greedy", "A*")
 HEURISTICS = ("Manhattan", "Euclidean", "Octile")
 UNINFORMED = ("BFS", "DFS", "IDDFS")
@@ -25,7 +25,7 @@ COLORS = {"wall": (0.1, 0.1, 0.1), "open": (1, 1, 1), "visited": (0.68, 0.85, 0.
 
 
 def parse_seed(text):
-    # blank or none leaves the maze unseeded
+    # blank or none means the maze has no seed
     raw = "" if text is None else str(text).strip()
     if raw == "" or raw.lower() == "none":
         return None
@@ -33,7 +33,7 @@ def parse_seed(text):
 
 
 def make_rng(seed):
-    # local generator so one maze cannot change the next
+    # local rng so 1 maze cant change the next
     if seed is None:
         return random.Random()
     return random.Random(int(seed))
@@ -46,7 +46,7 @@ def make_grid(size, ratio, rng):
 
 
 def pick_cell(grid, text, rng, avoid=None):
-    # random picks any open cell; row,col uses that cell (cleared if it was a wall)
+    #random picks any open cell; row,col uses that cell (cleared if it was a wall)
     n = len(grid)
     if text.lower() == "random":
         options = [(r, c) for r in range(n) for c in range(n)
@@ -59,8 +59,9 @@ def pick_cell(grid, text, rng, avoid=None):
     return (r, c)
 
 
+# agent perception: only sees open cells n/s/w/e
 def neighbors(grid, pos, diagonal=False):
-    # agent perception: open cells, 4-way unless diagonal is on
+    # diags too when 8 way is on
     r, c = pos
     n = len(grid)
     moves = MOVES + DIAGONALS if diagonal else MOVES
@@ -69,25 +70,25 @@ def neighbors(grid, pos, diagonal=False):
 
 
 def step_cost(a, b):
-    # diagonal step is the straight-line length, not 1
+    # diag step is the straight line len not 1
     if a[0] != b[0] and a[1] != b[1]:
         return SQRT2
     return 1.0
 
 
-# heuristics: each estimates the remaining cost from a to b
+# heurs each estimates the remaining cost from a to b
 def manhattan(a, b):
-    # exact for 4-way, too high for 8-way
+    # exact for 4 way and too high for 8 way
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
 def euclidean(a, b):
-    # straight line, never too high for either mode
+    # straight line and never too high for either mode
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
 
 def octile(a, b):
-    # exact cheapest 8-way cost, and still a lower bound for 4-way
+    # exact cheapest 8 way cost and still a lower bound for 4 way
     dx = abs(a[0] - b[0])
     dy = abs(a[1] - b[1])
     return max(dx, dy) + (SQRT2 - 1) * min(dx, dy)
@@ -97,13 +98,13 @@ H_FUNCS = {"Manhattan": manhattan, "Euclidean": euclidean, "Octile": octile}
 
 
 def empty_stats():
-    # one dict per run, filled in by the search as it goes
+    # 1 dict per run filled in by the srch as it goes
     return {"generated": 0, "expanded": 0, "max_branch": 0, "footprint": 0,
             "capped": False, "depth_limit": None}
 
 
 def note_expand(stats, frontier_n, explored_n, n_children):
-    # generated counts successors queued, so generated / expanded is the branch factor
+    # gen counts successors queued so gen over exp is the branch factor
     stats["expanded"] += 1
     stats["generated"] += n_children
     if n_children > stats["max_branch"]:
@@ -114,7 +115,7 @@ def note_expand(stats, frontier_n, explored_n, n_children):
 
 
 def frontier_view(entries, expanded, index, watch):
-    # quiet runs skip this list so timing is not spent on drawing data
+    # quiet runs skip this list so timing isnt spent on draw data
     if not watch:
         return []
     out = []
@@ -129,15 +130,15 @@ def frontier_view(entries, expanded, index, watch):
 
 
 def deque_search(grid, start, goal, algo, diagonal, stats, cap, watch):
-    # BFS pops the left end, DFS pops the right end
-    frontier = deque([(start, None)])  # entries are (node, parent)
-    parents = {}  # expanded node -> parent in the search tree
+    # search bfs and dfs differ only in which end to pop from
+    frontier = deque([(start, None)]) #entries are (node, parent)
+    parents = {} #expand nodes -> pparent = the serach tree
     while frontier:
         if stats["expanded"] >= cap:
             stats["capped"] = True
             return
         node, parent = frontier.popleft() if algo == "BFS" else frontier.pop()
-        if node in parents:  # already expanded. a node can be queued twice
+        if node in parents: #already expanded - a node can be queued twice
             continue
         parents[node] = parent
         view = frontier_view(frontier, parents, 0, watch)
@@ -154,12 +155,12 @@ def deque_search(grid, start, goal, algo, diagonal, stats, cap, watch):
 
 
 def iddfs_search(grid, start, goal, diagonal, stats, cap, watch):
-    # each limit is a fresh DFS. effort adds up across limits.
+    # each lim is a fresh dfs and effort adds up across lims
     last_size = -1
     for limit in range(len(grid) ** 2 + 1):
         stats["depth_limit"] = limit
         parents = {}
-        best_depth = {}  # shallowest depth each node was reached at this pass
+        best_depth = {}  # shallowest depth each node reached this pass
         stack = [(start, None, 0)]
         while stack:
             if stats["expanded"] >= cap:
@@ -184,14 +185,14 @@ def iddfs_search(grid, start, goal, diagonal, stats, cap, watch):
             note_expand(stats, len(stack), len(parents), n_children)
             if node == goal:
                 return
-        # a deeper limit reached nothing new, so no path exists
+        # a deeper lim reached nothing new so no path exists
         if len(parents) == last_size:
             return
         last_size = len(parents)
 
 
 def best_first(grid, start, goal, heuristic, diagonal, astar, stats, cap, watch):
-    # greedy sorts by h only. A* sorts by g + h. one heap serves both.
+    # greedy sorts by h only and astar sorts by g plus h and 1 heap does both
     h = H_FUNCS[heuristic]
     parents = {}
     g_score = {start: 0.0}
@@ -218,7 +219,7 @@ def best_first(grid, start, goal, heuristic, diagonal, astar, stats, cap, watch)
                 step = step_cost(node, nb)
                 ng = g + step
                 if astar:
-                    # closed on first expansion. safe when h is consistent.
+                    # closed on 1st expansion and safe when h is consistent
                     if nb in closed:
                         continue
                     prev = g_score.get(nb)
@@ -243,7 +244,8 @@ def best_first(grid, start, goal, heuristic, diagonal, astar, stats, cap, watch)
 
 
 def search(grid, start, goal, algo, heuristic="Manhattan", diagonal=False, stats=None, cap=DEFAULT_CAP, watch=True):
-    # same yield for every method: current node, parent map, frontier nodes
+    #generator yields after every expansion so the drawing code can upddate
+    # same yield for every method cur node parent map and frontier nodes
     if stats is None:
         stats = empty_stats()
     if algo in ("BFS", "DFS"):
@@ -271,7 +273,7 @@ def path_cost(path):
 
 
 def run_quiet(grid, start, goal, algo, heuristic, diagonal, cap):
-    # runs a search to the end with no drawing
+    # runs a srch to the end w no drawing
     stats = empty_stats()
     parents = {}
     for _node, parents, _front in search(grid, start, goal, algo, heuristic, diagonal, stats, cap, watch=False):
@@ -280,7 +282,7 @@ def run_quiet(grid, start, goal, algo, heuristic, diagonal, cap):
 
 
 def profile_run(grid, start, goal, algo, heuristic, diagonal, cap=DEFAULT_CAP):
-    # time and memory use separate passes because tracemalloc slows the code it watches
+    # time and mem use sep passes bc tracemalloc slows the code it watches
     t0 = time.perf_counter()
     parents, stats = run_quiet(grid, start, goal, algo, heuristic, diagonal, cap)
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -311,7 +313,7 @@ def profile_run(grid, start, goal, algo, heuristic, diagonal, cap=DEFAULT_CAP):
 
 
 def best_cost(grid, start, goal, diagonal, cap):
-    # 4-way unit costs: BFS is optimal. 8-way: A* with octile is optimal.
+    # 4 way unit costs bfs is opt and 8 way astar w octile is opt
     algo = "A*" if diagonal else "BFS"
     heuristic = "Octile" if diagonal else "Manhattan"
     parents, stats = run_quiet(grid, start, goal, algo, heuristic, diagonal, cap)
@@ -329,7 +331,7 @@ def optimality(best, cost):
 
 
 def fmt_time(ms):
-    # under a millisecond, show microseconds so the methods can separate
+    # under 1 ms show us so the methods can separate
     if ms < 1:
         return f"{ms * 1000:.1f} us"
     return f"{ms:.3f} ms"
@@ -373,7 +375,7 @@ def has_path(grid, start, goal):
 
 
 def build_map(size, density, seed, tries=40):
-    # bump the seed until start and goal sit on one 4-way path
+    # bump the seed til s and g sit on 1 4 way path
     trial = int(seed)
     for _ in range(tries):
         rng = make_rng(trial)
@@ -455,7 +457,7 @@ def _fmt_opt(value, digits):
 
 
 def result_lines(row):
-    # one aggregated result as log lines. best and worst are the smallest and largest sample.
+    # 1 agg result as log lines and best and worst are the smallest and largest sample
     def spread(name, label, digits):
         return (f"    {label} mean {_fmt_opt(row[name + '_mean'], digits)} "
                 f"best {_fmt_opt(row[name + '_best'], digits)} worst {_fmt_opt(row[name + '_worst'], digits)}")
@@ -474,7 +476,7 @@ def result_lines(row):
 
 
 def write_log(path, protocol, maps, summary_rows):
-    # annotated log: what was varied, then each map, then the pooled means
+    # annotated log of what was varied then each map then the pooled means
     lines = [
         "Batch protocol",
         protocol.get("note", ""),
@@ -576,7 +578,7 @@ def run_batch(protocol, log_path, on_progress=None):
                 "goal": goal,
                 "jobs": report_jobs,
             })
-    # pool every repeat on every map for each method, heuristic, and move
+    # pool every repeat on every map for each method heur and move
     summary_rows = []
     for (algo, heur, move_name), runs in pooled.items():
         row = aggregate(runs)
@@ -587,7 +589,7 @@ def run_batch(protocol, log_path, on_progress=None):
 
 
 def show_batch(rows):
-    # second window: summary table plus min/max bars for time and expansions
+    # 2nd win has a summary tbl plus min max bars for time and exps
     fig2 = plt.figure(figsize=(12, 8))
     fig2.canvas.manager.set_window_title("Batch comparison")
     ax_table = fig2.add_axes([0.04, 0.44, 0.92, 0.50])
@@ -634,7 +636,7 @@ def show_batch(rows):
     ax_time.bar(x, times, yerr=time_err, capsize=2, color="#4c78a8")
     ax_time.set_xticks(x)
     ax_time.set_xticklabels(labels, rotation=60, ha="right", fontsize=6)
-    # log scale because IDDFS would flatten every other bar on a linear axis
+    # log scale bc iddfs would flatten every other bar on a lin axis
     ax_time.set_yscale("log")
     ax_exp.set_yscale("log")
     ax_time.set_ylabel("ms")
@@ -671,8 +673,8 @@ def draw_tree(ax, parents, frontier, current, path, title):
         ax.set_title(title)
         ax.axis("off")
         return
-    # depth of each node. IDDFS can re-parent a node, so a parent may come later in the dict
-    # and each node walks up to a known ancestor instead of trusting insertion order
+    # depth of each node - parents are always inserted before their children
+    # iddfs can reparent a node so a parent may come later and each node walks up to a known ancestor
     depth = {}
     for node in parents:
         chain, cursor = [], node
@@ -683,7 +685,7 @@ def draw_tree(ax, parents, frontier, current, path, title):
         for item in reversed(chain):
             level += 1
             depth[item] = level
-    # spread the nodes of each level evenly left to right, centered
+    #spread the nodes of each level evenly left to right, centered
     levels = {}
     for node, d in depth.items():
         levels.setdefault(d, []).append(node)
@@ -757,11 +759,11 @@ def check_edits():
 
 
 def check_search():
-    # same seed rebuilds the same maze, start, and goal
+    # same seed rebuilds the same maze s and g
     one, two = build_map(8, 0.2, SEED_ID), build_map(8, 0.2, SEED_ID)
     assert np.array_equal(one[0], two[0]) and one[1:] == two[1:]
 
-    # on an open grid every method must reach the goal
+    # on an open grid every method must reach g
     grid = np.zeros((5, 5), dtype=int)
     start, goal = (0, 0), (4, 4)
     bfs = profile_run(grid, start, goal, "BFS", "Manhattan", False, cap=10000)
@@ -882,7 +884,7 @@ def main():
         if box["start"] is None:
             return
         if box["busy"]:
-            # Run during a step lets the search keep going
+            # run during a step lets the srch keep going
             box["step_mode"] = False
             box["advance"] = True
             box["stop"] = False
@@ -919,7 +921,7 @@ def main():
             print(f"{algo} | start={box['start']} goal={box['goal']} move={move_name} h={heuristic}")
             flash(f"Profiling {algo}...")
             metrics = profile_run(box["grid"], box["start"], box["goal"], algo, heuristic, diagonal, DEFAULT_CAP)
-            # score compares this path cost to the known best for this movement mode
+            # score compares this path cost to the known best for this move mode
             best = best_cost(box["grid"], box["start"], box["goal"], diagonal, DEFAULT_CAP)
             score = optimality(best, metrics["cost"])
             head, tail = metrics_text(metrics, score, algo, heuristic, diagonal)
@@ -928,7 +930,8 @@ def main():
             print(tail)
             if not plt.fignum_exists(fig.number):
                 return
-            # drawn pass. Stop and Step are read while plt.pause runs the window.
+            # shortcut: the search loop blocks the window until the path is drawn
+            # drawn pass and stop and step are read while plt pause runs the win
             anim = empty_stats()
             path, parents = [], {}
             live = f"{algo} {move_name}-way"
@@ -940,7 +943,7 @@ def main():
                 box["grid"], box["start"], box["goal"], algo, heuristic, diagonal, anim, DEFAULT_CAP, watch=True
             ):
                 if not plt.fignum_exists(fig.number):
-                    return
+                    return                      # a window was closed mid-search
                 if box["stop"] or box["restart"]:
                     break
                 title = f"{live} | expanded: {len(parents)} | frontier: {len(frontier)}"
@@ -960,6 +963,7 @@ def main():
                     break
             if not plt.fignum_exists(fig.number):
                 return
+            # Final frame: highlight the path on both sides (if there is one)
             if box["restart"]:
                 result = "Restarting"
             elif box["goal"] in parents:
@@ -1019,7 +1023,7 @@ def main():
                 print(f"Script load failed: {exc}")  # full detail stays in the console
                 flash("Script not found or unreadable")
                 return
-            except ValueError as exc:  # bad json and bad protocol values both land here
+            except ValueError as exc:  # bad json and bad protocol vals both land here
                 flash(f"Script error: {exc}")
                 return
             folder = os.path.dirname(os.path.abspath(path))
