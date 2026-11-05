@@ -19,7 +19,7 @@ DIAGONALS = [(-1, -1), (-1, 1), (1, -1), (1, 1)]  # added when 8 way is on
 ALGOS = ("BFS", "DFS", "IDDFS", "Greedy", "A*")
 HEURISTICS = ("Manhattan", "Euclidean", "Octile")
 UNINFORMED = ("BFS", "DFS", "IDDFS")
-COLORS = {"wall": (0.1, 0.1, 0.1), "open": (1, 1, 1), "visited": (0.68, 0.85, 0.9), "frontier": (1, 0.9, 0.4), "current": (0, 0, 1), "start": (0.2, 0.7, 0.2), "goal": (0.43, 0.23, 0.17), "path": (0.1, 0.5, 0.43)}
+COLORS = {"wall": (0, 0, 0), "open": (1, 1, 1), "visited": (0.2, 0.45, 0.95), "frontier": (0.55, 0.75, 1), "current": (0.95, 0.1, 0.15), "start": (0.05, 0.2, 0.75), "goal": (0.7, 0.05, 0.08), "path": (1, 0.2, 0.25)}
 
 
 def parse_seed(text):
@@ -332,7 +332,7 @@ def metrics_text(metrics, algo, heuristic, diagonal):
     tail = (
         f"{fmt_time(metrics['time_ms'])} | footprint {metrics['footprint']}"
         f" | mem {metrics['trace_kb']:.1f} KB | gen {metrics['generated']}"
-        f" | exp {metrics['expanded']} | branch {metrics['branch_avg']:.2f}/{metrics['branch_max']}"
+        f" | exp {metrics['expanded']} | obs branch {metrics['branch_avg']:.2f}/{metrics['branch_max']}"
         f"{note}"
     )
     return head, tail
@@ -440,7 +440,7 @@ def result_lines(row):
         f"    path {_fmt_opt(row['path'], 2)} cost {_fmt_opt(row['cost'], 2)} "
         f"depth {_fmt_opt(row['depth'], 2)} gen {_fmt_opt(row['gen'], 1)} "
         f"exp {_fmt_opt(row['exp'], 1)} "
-        f"branch {_fmt_opt(row['branch_avg'], 2)}/{row['branch_max']}",
+        f"obs branch {_fmt_opt(row['branch_avg'], 2)}/{row['branch_max']}",
     ]
 
 
@@ -543,14 +543,16 @@ def run_batch(protocol, log_path, on_progress=None):
 
 def show_batch(rows):
     # 2nd win has a summary tbl plus min max bars for runtime
-    fig2 = plt.figure(figsize=(12, 8))
+    fig2 = plt.figure(figsize=(12, 8), facecolor="#000000")
     fig2.canvas.manager.set_window_title("Batch comparison")
     ax_table = fig2.add_axes([0.04, 0.38, 0.92, 0.56])
     ax_time = fig2.add_axes([0.08, 0.16, 0.88, 0.18])
+    ax_table.set_facecolor("#000000")
+    ax_time.set_facecolor("#000000")
     ax_table.axis("off")
-    ax_table.set_title("Mean across maps (best-worst)", fontsize=10)
+    ax_table.set_title("Mean across maps (best-worst)", fontsize=10, color="white")
     if not rows:
-        ax_table.text(0.5, 0.5, "No results", ha="center")
+        ax_table.text(0.5, 0.5, "No results", ha="center", color="white")
         return fig2
     labels = []
     cells = []
@@ -588,8 +590,11 @@ def show_batch(rows):
     ax_time.set_xticklabels(labels, rotation=60, ha="right", fontsize=6)
     # log scale bc iddfs would flatten every other bar on a lin axis
     ax_time.set_yscale("log")
-    ax_time.set_ylabel("ms")
-    ax_time.set_title("Mean runtime (log), whiskers best to worst")
+    ax_time.set_ylabel("ms", color="white")
+    ax_time.set_title("Mean runtime (log), whiskers best to worst", color="white")
+    ax_time.tick_params(colors="white")
+    for spine in ax_time.spines.values():
+        spine.set_color("white")
     fig2.canvas.draw_idle()
     return fig2
 
@@ -603,10 +608,11 @@ def draw_grid(ax, grid, start, goal, parents, frontier, current, path, title):
         for r, c in cells:
             img[r, c] = COLORS[key]
     ax.clear()
+    ax.set_facecolor("#000000")
     ax.imshow(img, interpolation="nearest")
     ax.text(start[1], start[0], "S", ha="center", va="center", color="white", fontweight="bold")
     ax.text(goal[1], goal[0], "G", ha="center", va="center", color="white", fontweight="bold")
-    ax.set_title(title)
+    ax.set_title(title, color="white")
     ax.axis("off")
 
 
@@ -614,7 +620,8 @@ def draw_tree(ax, parents, frontier, current, path, title):
     # nothing searched yet, so the right side stays blank until Run
     if not parents:
         ax.clear()
-        ax.set_title(title)
+        ax.set_facecolor("#000000")
+        ax.set_title(title, color="white")
         ax.axis("off")
         return
     # depth of each node - parents are always inserted before their children
@@ -644,15 +651,16 @@ def draw_tree(ax, parents, frontier, current, path, title):
                 if parent is not None and node in path_set and parent in path_set]
 
     ax.clear()
-    ax.add_collection(LineCollection(edges, colors="#999999", linewidths=1))
+    ax.set_facecolor("#000000")
+    ax.add_collection(LineCollection(edges, colors=[COLORS["frontier"]], linewidths=1))
     ax.add_collection(LineCollection(path_edges, colors=[COLORS["path"]], linewidths=2.5))
     colors = [COLORS["path"] if n in path_set else COLORS["current"] if n == current
             else COLORS["visited"] for n in pos]
     xs, ys = zip(*pos.values())
-    ax.scatter(xs, ys, c=colors, s=max(15, min(150, 4000 / len(pos))), edgecolors="#000000", linewidths=0.5, zorder=3)
+    ax.scatter(xs, ys, c=colors, s=max(15, min(150, 4000 / len(pos))), edgecolors="white", linewidths=0.5, zorder=3)
     ax.autoscale_view()
     ax.margins(0.05)
-    ax.set_title(title)
+    ax.set_title(title, color="white")
     ax.axis("off")
 
 
@@ -735,26 +743,38 @@ def main():
     check_search()
     # controls sit under the plots so nothing is typed in the terminal
     fig, (ax_map, ax_tree) = plt.subplots(1, 2, figsize=(13, 8.5))
+    fig.patch.set_facecolor("#000000")
     fig.subplots_adjust(left=0.04, right=0.98, top=0.86, bottom=0.36, wspace=0.14)
     size_slider = Slider(fig.add_axes([0.16, 0.28, 0.28, 0.025]), "Size", 5, 30, valinit=15, valstep=1)
     ratio_slider = Slider(fig.add_axes([0.16, 0.23, 0.28, 0.025]), "Walls %", 0, 90, valinit=25, valstep=1)
     delay_slider = Slider(fig.add_axes([0.16, 0.18, 0.28, 0.025]), "Delay", 0, 0.5, valinit=0.05, valstep=0.01)
+    for slider in (size_slider, ratio_slider, delay_slider):
+        slider.ax.set_facecolor("#000000")
+        slider.label.set_color("white")
+        slider.valtext.set_color("white")
     seed_box = TextBox(fig.add_axes([0.16, 0.07, 0.12, 0.05]), "Seed", initial=str(SEED_ID))
     script_box = TextBox(fig.add_axes([0.36, 0.07, 0.14, 0.05]), "Script", initial="protocol.json")
+    for field in (seed_box, script_box):
+        field.ax.set_facecolor("#000000")
+        field.label.set_color("white")
+        field.text_disp.set_color("white")
     radio = RadioButtons(fig.add_axes([0.52, 0.04, 0.11, 0.28]), ALGOS)
     heur_radio = RadioButtons(fig.add_axes([0.64, 0.10, 0.11, 0.18]), HEURISTICS)
     move_radio = RadioButtons(fig.add_axes([0.76, 0.14, 0.10, 0.14]), ("4-way", "8-way"))
     for group in (radio, heur_radio, move_radio):
+        group.ax.set_facecolor("#000000")
         for lab in group.labels:
             lab.set_fontsize(8)
-    new_button = Button(fig.add_axes([0.88, 0.28, 0.10, 0.045]), "New maze")
-    run_button = Button(fig.add_axes([0.88, 0.23, 0.10, 0.045]), "Run")
-    stop_button = Button(fig.add_axes([0.88, 0.18, 0.10, 0.045]), "Stop")
-    step_button = Button(fig.add_axes([0.88, 0.13, 0.10, 0.045]), "Step")
-    restart_button = Button(fig.add_axes([0.88, 0.08, 0.10, 0.045]), "Restart")
-    batch_button = Button(fig.add_axes([0.88, 0.03, 0.10, 0.045]), "Batch")
+            lab.set_color("white")
+    new_button = Button(fig.add_axes([0.88, 0.28, 0.10, 0.045]), "New maze", color="#0d3399", hovercolor="#2450d4")
+    run_button = Button(fig.add_axes([0.88, 0.23, 0.10, 0.045]), "Run", color="#0d3399", hovercolor="#2450d4")
+    stop_button = Button(fig.add_axes([0.88, 0.18, 0.10, 0.045]), "Stop", color="#0d3399", hovercolor="#2450d4")
+    step_button = Button(fig.add_axes([0.88, 0.13, 0.10, 0.045]), "Step", color="#0d3399", hovercolor="#2450d4")
+    restart_button = Button(fig.add_axes([0.88, 0.08, 0.10, 0.045]), "Restart", color="#0d3399", hovercolor="#2450d4")
+    batch_button = Button(fig.add_axes([0.88, 0.03, 0.10, 0.045]), "Batch", color="#0d3399", hovercolor="#2450d4")
     for btn in (new_button, run_button, stop_button, step_button, restart_button, batch_button):
         btn.label.set_fontsize(8)
+        btn.label.set_color("white")
 
     # drag S or G onto an open cell; drag any other cell to paint or erase walls
     box = {
@@ -775,7 +795,7 @@ def main():
     def show_seed(extra=""):
         caption = seed_caption()
         fig.canvas.manager.set_window_title(f"Maze and search tree | {caption}")
-        fig.suptitle(caption + extra, fontsize=8)
+        fig.suptitle(caption + extra, fontsize=8, color="white")
 
     def draw_maze(title, parents=None, frontier=None, current=None, path=None):
         draw_grid(ax_map, box["grid"], box["start"], box["goal"],
@@ -787,17 +807,18 @@ def main():
     def show_walls(grid, title):
         # not enough open cells for S and G, so just show the walls
         ax_map.clear()
+        ax_map.set_facecolor("#000000")
         img = np.ones((len(grid), len(grid), 3))
         img[grid == 1] = COLORS["wall"]
         ax_map.imshow(img, interpolation="nearest")
-        ax_map.set_title(title)
+        ax_map.set_title(title, color="white")
         ax_map.axis("off")
         draw_tree(ax_tree, {}, [], None, [], "Search tree")
         fig.canvas.draw_idle()
 
     def flash(title):
         if box["start"] is None:
-            ax_map.set_title(title)
+            ax_map.set_title(title, color="white")
             fig.canvas.draw_idle()
             plt.pause(0.001)
             return
@@ -813,7 +834,7 @@ def main():
             if box["start"] is not None:
                 draw_maze("Seed must be a number or 'none'")
             else:
-                ax_map.set_title("Seed must be a number or 'none'")
+                ax_map.set_title("Seed must be a number or 'none'", color="white")
                 fig.canvas.draw_idle()
             return
         rng = make_rng(seed_value)
