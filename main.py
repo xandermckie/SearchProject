@@ -1,19 +1,17 @@
 import json
-import heapq
-import math
-import os
 import random
-import time
-import tracemalloc
 from collections import deque
-
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import LineCollection
 from matplotlib.widgets import Button, RadioButtons, Slider, TextBox
+import heapq
+import math
+import os
+import time
+import tracemalloc
 
-# part b adds iddfs greedy astar heurs and a batch profile on the part a maze
-SEED_ID = 29020  # last 5 digits of the student id
+SEED_ID = 29020  # last 5 digits of my student id
 SQRT2 = math.sqrt(2)
 DEFAULT_CAP = 100000
 MOVES = [(-1,0), (1,0), (0,-1), (0,1)] # N,S,W,E as (row,col) changes
@@ -312,24 +310,6 @@ def profile_run(grid, start, goal, algo, heuristic, diagonal, cap=DEFAULT_CAP):
     }
 
 
-def best_cost(grid, start, goal, diagonal, cap):
-    # 4 way unit costs bfs is opt and 8 way astar w octile is opt
-    algo = "A*" if diagonal else "BFS"
-    heuristic = "Octile" if diagonal else "Manhattan"
-    parents, stats = run_quiet(grid, start, goal, algo, heuristic, diagonal, cap)
-    if stats["capped"] or goal not in parents:
-        return None
-    return path_cost(get_path(parents, goal))
-
-
-def optimality(best, cost):
-    if best is None or cost is None:
-        return None
-    if cost == 0:
-        return 1.0 if best == 0 else None
-    return best / cost
-
-
 def fmt_time(ms):
     # under 1 ms show us so the methods can separate
     if ms < 1:
@@ -337,15 +317,13 @@ def fmt_time(ms):
     return f"{ms:.3f} ms"
 
 
-def metrics_text(metrics, score, algo, heuristic, diagonal):
+def metrics_text(metrics, algo, heuristic, diagonal):
     if metrics["capped"] and not metrics["found"]:
         head = "Capped, no path"
     elif not metrics["found"]:
         head = "No path"
     else:
         head = f"Path {metrics['length']} | cost {metrics['cost']:.2f} | depth {metrics['depth']}"
-        if score is not None:
-            head += f" | score {score:.2f}"
     note = ""
     if algo in UNINFORMED:
         note = " | heuristic ignored"
@@ -407,46 +385,35 @@ def load_protocol(path):
     return data
 
 
-def _triple(runs, key):
+def spread(runs, key):
+    # mean best worst and best is the smallest sample
     vals = [run[key] for run in runs]
     return sum(vals) / len(vals), min(vals), max(vals)
 
 
-def _mean_found(runs, key):
+def mean_found(runs, key):
     found = [run[key] for run in runs if run["found"] and run[key] is not None]
     if not found:
         return None
     return sum(found) / len(found)
 
 
-def aggregate(runs):
-    time_mean, time_best, time_worst = _triple(runs, "time_ms")
-    foot_mean, foot_best, foot_worst = _triple(runs, "footprint")
-    mem_mean, mem_best, mem_worst = _triple(runs, "trace_kb")
-    exp_mean, exp_best, exp_worst = _triple(runs, "expanded")
-    scores = [run["score"] for run in runs if run.get("score") is not None and run["found"]]
+def summarize(runs, algo, heur, move):
+    # 1 row for the log and the chart
     return {
-        "path_mean": _mean_found(runs, "length"),
-        "cost_mean": _mean_found(runs, "cost"),
-        "depth_mean": _mean_found(runs, "depth"),
-        "time_mean": time_mean,
-        "time_best": time_best,
-        "time_worst": time_worst,
-        "foot_mean": foot_mean,
-        "foot_best": foot_best,
-        "foot_worst": foot_worst,
-        "mem_mean": mem_mean,
-        "mem_best": mem_best,
-        "mem_worst": mem_worst,
-        "gen_mean": sum(run["generated"] for run in runs) / len(runs),
-        "exp_mean": exp_mean,
-        "exp_best": exp_best,
-        "exp_worst": exp_worst,
+        "algo": algo, "heur": heur, "move": move,
+        "runs": len(runs),
+        "fails": sum(1 for run in runs if not run["found"]),
+        "path": mean_found(runs, "length"),
+        "cost": mean_found(runs, "cost"),
+        "depth": mean_found(runs, "depth"),
+        "gen": sum(run["generated"] for run in runs) / len(runs),
+        "exp": spread(runs, "expanded")[0],
         "branch_avg": sum(run["branch_avg"] for run in runs) / len(runs),
         "branch_max": max(run["branch_max"] for run in runs),
-        "score_mean": (sum(scores) / len(scores)) if scores else None,
-        "fails": sum(1 for run in runs if not run["found"]),
-        "runs": len(runs),
+        "time": spread(runs, "time_ms"),
+        "foot": spread(runs, "footprint"),
+        "mem": spread(runs, "trace_kb"),
     }
 
 
@@ -456,22 +423,24 @@ def _fmt_opt(value, digits):
     return f"{value:.{digits}f}"
 
 
+def _spread_line(label, triple, digits):
+    mean, best, worst = triple
+    return (f"    {label} mean {_fmt_opt(mean, digits)} "
+            f"best {_fmt_opt(best, digits)} worst {_fmt_opt(worst, digits)}")
+
+
 def result_lines(row):
-    # 1 agg result as log lines and best and worst are the smallest and largest sample
-    def spread(name, label, digits):
-        return (f"    {label} mean {_fmt_opt(row[name + '_mean'], digits)} "
-                f"best {_fmt_opt(row[name + '_best'], digits)} worst {_fmt_opt(row[name + '_worst'], digits)}")
+    # 1 row as log lines
     return [
         f"  {row['algo']} move {row['move']} heuristic {row['heur']} "
         f"runs {row['runs']} failures {row['fails']}",
-        spread("time", "time ms", 4),
-        spread("foot", "footprint", 1),
-        spread("mem", "mem KB", 2),
-        f"    path {_fmt_opt(row['path_mean'], 2)} cost {_fmt_opt(row['cost_mean'], 2)} "
-        f"depth {_fmt_opt(row['depth_mean'], 2)} gen {_fmt_opt(row['gen_mean'], 1)} "
-        f"exp {_fmt_opt(row['exp_mean'], 1)} "
-        f"branch {_fmt_opt(row['branch_avg'], 2)}/{row['branch_max']} "
-        f"score {_fmt_opt(row['score_mean'], 2)}",
+        _spread_line("time ms", row["time"], 4),
+        _spread_line("footprint", row["foot"], 1),
+        _spread_line("mem KB", row["mem"], 2),
+        f"    path {_fmt_opt(row['path'], 2)} cost {_fmt_opt(row['cost'], 2)} "
+        f"depth {_fmt_opt(row['depth'], 2)} gen {_fmt_opt(row['gen'], 1)} "
+        f"exp {_fmt_opt(row['exp'], 1)} "
+        f"branch {_fmt_opt(row['branch_avg'], 2)}/{row['branch_max']}",
     ]
 
 
@@ -488,12 +457,10 @@ def write_log(path, protocol, maps, summary_rows):
             f"Maps requested {len(protocol['sizes']) * len(protocol['densities'])}. "
             f"Repeats {protocol['repeats']}. Expansion cap {protocol['max_expansions']}."
         ),
-        "BFS, DFS, and IDDFS ignore the heuristic and run once per movement mode.",
-        "Time is wall clock in milliseconds. Best is the smallest sample, worst is the largest.",
-        "Footprint is the peak of frontier entries plus explored nodes, counted together.",
-        "Process memory is the tracemalloc peak in KB during the quiet search, not the whole app.",
-        "Capped runs have no path. They stay in the time and memory means and drop out of the path mean.",
-        "Score is best cost / this cost. Best cost is BFS on 4-way and A* octile on 8-way. 1 is optimal.",
+        "BFS DFS and IDDFS ignore the heuristic and run once per movement mode.",
+        "Time is wall clock in ms. Best is the smallest sample and worst is the largest.",
+        "Footprint is peak frontier plus explored. Mem KB is the tracemalloc peak of the quiet search.",
+        "Capped runs stay in the time and memory means and drop out of the path mean.",
         "",
     ]
     for report in maps:
@@ -551,23 +518,13 @@ def run_batch(protocol, log_path, on_progress=None):
                 })
                 continue
             grid, start, goal, used = built
-            ref = {
-                "4": best_cost(grid, start, goal, False, cap),
-                "8": best_cost(grid, start, goal, True, cap),
-            }
             report_jobs = []
             for algo, move_name, diagonal, heur in jobs:
-                runs = []
                 h_name = "Manhattan" if heur == "-" else heur
-                for _rep in range(repeats):
-                    metrics = profile_run(grid, start, goal, algo, h_name, diagonal, cap)
-                    metrics["score"] = optimality(ref[move_name], metrics["cost"]) if metrics["found"] else None
-                    runs.append(metrics)
+                runs = [profile_run(grid, start, goal, algo, h_name, diagonal, cap) for _rep in range(repeats)]
                 key = (algo, heur, move_name)
                 pooled.setdefault(key, []).extend(runs)
-                summary = aggregate(runs)
-                summary.update({"algo": algo, "heur": heur, "move": move_name})
-                report_jobs.append(summary)
+                report_jobs.append(summarize(runs, algo, heur, move_name))
             maps.append({
                 "index": case_number,
                 "size": int(size),
@@ -579,22 +536,17 @@ def run_batch(protocol, log_path, on_progress=None):
                 "jobs": report_jobs,
             })
     # pool every repeat on every map for each method heur and move
-    summary_rows = []
-    for (algo, heur, move_name), runs in pooled.items():
-        row = aggregate(runs)
-        row.update({"algo": algo, "heur": heur, "move": move_name})
-        summary_rows.append(row)
+    summary_rows = [summarize(runs, algo, heur, move) for (algo, heur, move), runs in pooled.items()]
     write_log(log_path, protocol, maps, summary_rows)
     return summary_rows
 
 
 def show_batch(rows):
-    # 2nd win has a summary tbl plus min max bars for time and exps
+    # 2nd win has a summary tbl plus min max bars for runtime
     fig2 = plt.figure(figsize=(12, 8))
     fig2.canvas.manager.set_window_title("Batch comparison")
-    ax_table = fig2.add_axes([0.04, 0.44, 0.92, 0.50])
-    ax_time = fig2.add_axes([0.08, 0.20, 0.40, 0.20])
-    ax_exp = fig2.add_axes([0.56, 0.20, 0.40, 0.20])
+    ax_table = fig2.add_axes([0.04, 0.38, 0.92, 0.56])
+    ax_time = fig2.add_axes([0.08, 0.16, 0.88, 0.18])
     ax_table.axis("off")
     ax_table.set_title("Mean across maps (best-worst)", fontsize=10)
     if not rows:
@@ -604,15 +556,18 @@ def show_batch(rows):
     cells = []
     for row in rows:
         labels.append(f"{row['algo']}|{row['heur']}|{row['move']}")
+        tm, tb, tw = row["time"]
+        fm, fb, fw = row["foot"]
+        mm, mb, mw = row["mem"]
         cells.append([
             row["algo"],
             row["heur"],
             row["move"],
-            _fmt_opt(row["path_mean"], 1),
-            f"{row['time_mean']:.2f} ({row['time_best']:.2f}-{row['time_worst']:.2f})",
-            f"{row['foot_mean']:.0f} ({row['foot_best']:.0f}-{row['foot_worst']:.0f})",
-            f"{row['mem_mean']:.1f} ({row['mem_best']:.1f}-{row['mem_worst']:.1f})",
-            f"{row['exp_mean']:.0f}",
+            _fmt_opt(row["path"], 1),
+            f"{tm:.2f} ({tb:.2f}-{tw:.2f})",
+            f"{fm:.0f} ({fb:.0f}-{fw:.0f})",
+            f"{mm:.1f} ({mb:.1f}-{mw:.1f})",
+            f"{row['exp']:.0f}",
         ])
     table = ax_table.table(
         cellText=cells,
@@ -623,29 +578,18 @@ def show_batch(rows):
     table.set_fontsize(7)
     table.scale(1, 1.15)
     x = np.arange(len(rows))
-    times = np.array([row["time_mean"] for row in rows])
+    times = np.array([row["time"][0] for row in rows])
     time_err = np.vstack([
-        np.clip(times - np.array([row["time_best"] for row in rows]), 0, None),
-        np.clip(np.array([row["time_worst"] for row in rows]) - times, 0, None),
-    ])
-    exps = np.array([row["exp_mean"] for row in rows])
-    exp_err = np.vstack([
-        np.clip(exps - np.array([row["exp_best"] for row in rows]), 0, None),
-        np.clip(np.array([row["exp_worst"] for row in rows]) - exps, 0, None),
+        np.clip(times - np.array([row["time"][1] for row in rows]), 0, None),
+        np.clip(np.array([row["time"][2] for row in rows]) - times, 0, None),
     ])
     ax_time.bar(x, times, yerr=time_err, capsize=2, color="#4c78a8")
     ax_time.set_xticks(x)
     ax_time.set_xticklabels(labels, rotation=60, ha="right", fontsize=6)
     # log scale bc iddfs would flatten every other bar on a lin axis
     ax_time.set_yscale("log")
-    ax_exp.set_yscale("log")
     ax_time.set_ylabel("ms")
     ax_time.set_title("Mean runtime (log), whiskers best to worst")
-    ax_exp.bar(x, exps, yerr=exp_err, capsize=2, color="#f58518")
-    ax_exp.set_xticks(x)
-    ax_exp.set_xticklabels(labels, rotation=60, ha="right", fontsize=6)
-    ax_exp.set_ylabel("nodes")
-    ax_exp.set_title("Mean nodes expanded (log), whiskers best to worst")
     fig2.canvas.draw_idle()
     return fig2
 
@@ -771,11 +715,18 @@ def check_search():
     astar = profile_run(grid, start, goal, "A*", "Euclidean", False, cap=10000)
     eight = profile_run(grid, start, goal, "A*", "Octile", True, cap=10000)
     assert bfs["found"] and ids["found"] and astar["found"] and eight["found"]
+    for key in ("length", "cost", "depth", "time_ms", "footprint", "trace_kb", "generated", "expanded", "branch_avg", "branch_max"):
+        assert key in bfs
     assert bfs["length"] == manhattan(start, goal)
     assert ids["length"] == bfs["length"]
     assert abs(astar["cost"] - bfs["cost"]) < 1e-6
     assert eight["cost"] <= bfs["cost"] + 1e-6
     assert abs(eight["cost"] - 4 * SQRT2) < 1e-6
+    # capped run stays in the time mean and drops out of the path mean
+    sample = [dict(bfs, time_ms=1.0), dict(bfs, found=False, length=None, cost=None, depth=None, time_ms=3.0)]
+    row = summarize(sample, "BFS", "-", "4")
+    assert row["fails"] == 1 and row["path"] == bfs["length"]
+    assert row["time"] == (2.0, 1.0, 3.0)
 
 
 # one screen: maze on the left, search tree on the right
@@ -921,10 +872,7 @@ def main():
             print(f"{algo} | start={box['start']} goal={box['goal']} move={move_name} h={heuristic}")
             flash(f"Profiling {algo}...")
             metrics = profile_run(box["grid"], box["start"], box["goal"], algo, heuristic, diagonal, DEFAULT_CAP)
-            # score compares this path cost to the known best for this move mode
-            best = best_cost(box["grid"], box["start"], box["goal"], diagonal, DEFAULT_CAP)
-            score = optimality(best, metrics["cost"])
-            head, tail = metrics_text(metrics, score, algo, heuristic, diagonal)
+            head, tail = metrics_text(metrics, algo, heuristic, diagonal)
             show_seed("\n" + head + "\n" + tail)
             print(head)
             print(tail)
