@@ -755,9 +755,8 @@ def main():
     seed_box = TextBox(fig.add_axes([0.16, 0.07, 0.12, 0.05]), "Seed", initial=str(SEED_ID))
     script_box = TextBox(fig.add_axes([0.36, 0.07, 0.14, 0.05]), "Script", initial="protocol.json")
     for field in (seed_box, script_box):
-        field.ax.set_facecolor("#000000")
         field.label.set_color("white")
-        field.text_disp.set_color("white")
+        field.text_disp.set_color("black")
     radio = RadioButtons(fig.add_axes([0.52, 0.04, 0.11, 0.28]), ALGOS)
     heur_radio = RadioButtons(fig.add_axes([0.64, 0.10, 0.11, 0.18]), HEURISTICS)
     move_radio = RadioButtons(fig.add_axes([0.76, 0.14, 0.10, 0.14]), ("4-way", "8-way"))
