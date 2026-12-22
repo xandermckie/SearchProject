@@ -11,7 +11,7 @@ import os
 import time
 import tracemalloc
 
-SEED_ID = 42267  # last 5 digits of my student id
+SEED_ID = 42267  # default maze seed
 SQRT2 = math.sqrt(2)
 DEFAULT_CAP = 100000
 MOVES = [(-1,0), (1,0), (0,-1), (0,1)] # N,S,W,E as (row,col) changes
