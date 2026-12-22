@@ -89,3 +89,5 @@ Every run starts with two sets of checks:
 - `check_search()` tests that the same seed always builds the same maze, that every algorithm finds a path on an open grid, that the 8-way cost matches the expected value, and that the summary averages handle capped runs correctly.
 
 If a check fails, the program stops with an error before opening the window.
+
+_Last updated December 2026._
