@@ -2,11 +2,38 @@
 
 A Python program that builds random square mazes and compares search algorithms on them. You can watch one algorithm at a time search a maze, or run a batch that measures all of them under the same conditions.
 
+<p align="center">
+  <img src="docs/media/demo.gif" alt="BFS, DFS and A* each solving the same maze, with the search tree growing on the right" width="820">
+</p>
+
+The clip runs BFS, DFS, and A* on the same 18x18 maze. The left panel is the maze and the right panel is the search tree. All three find the goal, but they do not work equally hard:
+
+| Algorithm | Path length | Cells expanded |
+| --- | --- | --- |
+| BFS | 9 | 85 |
+| DFS | 83 | 123 |
+| A* (Manhattan) | 9 | **19** |
+
+A* finds the same shortest path as BFS and looks at less than a quarter of the cells.
+
+## Quick start
+
+```bash
+git clone https://github.com/xandermckie/SearchProject.git
+cd SearchProject
+pip install matplotlib numpy
+python main.py
+```
+
+Pick an algorithm, press **Run**, then drag **S**, **G**, or the walls and run it again.
+
+| BFS floods outward | A* heads for the goal |
+| --- | --- |
+| ![BFS floods outward](docs/media/bfs.png) | ![A* heads for the goal](docs/media/astar.png) |
+
 ## Demo video
 
-Watch the program in action: [demo-part-b.mp4](demo-part-b.mp4)
-
-<video src="demo-part-b.mp4" controls width="720"></video>
+The full six-minute walkthrough, with narration: [demo-part-b.mp4](demo-part-b.mp4)
 
 ## Files
 
@@ -16,6 +43,7 @@ Watch the program in action: [demo-part-b.mp4](demo-part-b.mp4)
 | `protocol.json` | The batch experiment settings: map sizes, wall densities, repeats, algorithms, heuristics, and movement modes. |
 | `params.json` | The settings from the last single-search run. The program rewrites this file each time you run a search. |
 | `demo-part-b.mp4` | A screen recording of the program. |
+| `docs/media/` | The images on this page. |
 
 ## Requirements
 
